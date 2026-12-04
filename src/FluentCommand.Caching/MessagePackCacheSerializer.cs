@@ -1,5 +1,4 @@
 using MessagePack;
-using MessagePack.Resolvers;
 
 namespace FluentCommand.Caching;
 
@@ -12,13 +11,22 @@ public class MessagePackCacheSerializer : IDistributedCacheSerializer
     private readonly MessagePackSerializerOptions _messagePackSerializerOptions;
 
     /// <summary>
+    /// Gets the default <see cref="MessagePackSerializerOptions"/> used for caching.
+    /// Types without attributes are serialized as maps of member names (contractless) and compressed using a Zstandard frame.
+    /// </summary>
+    /// <remarks>
+    /// Nullable annotation validation is disabled so values read from a database, which may contain <see langword="null"/>
+    /// in members declared non-nullable, can be cached.
+    /// </remarks>
+    public static MessagePackSerializerOptions DefaultOptions { get; } = CreateDefaultOptions();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="MessagePackCacheSerializer"/> class.
     /// </summary>
     /// <param name="messagePackSerializerOptions">The message pack serializer options.</param>
     public MessagePackCacheSerializer(MessagePackSerializerOptions? messagePackSerializerOptions = null)
     {
-        _messagePackSerializerOptions = messagePackSerializerOptions
-            ?? ContractlessStandardResolver.Options.WithCompression(MessagePackCompression.Lz4BlockArray);
+        _messagePackSerializerOptions = messagePackSerializerOptions ?? DefaultOptions;
     }
 
     /// <summary>
@@ -46,7 +54,9 @@ public class MessagePackCacheSerializer : IDistributedCacheSerializer
     /// </returns>
     public Task<T> DeserializeAsync<T>(byte[] byteArray, CancellationToken cancellationToken = default)
     {
-        var value = MessagePackSerializer.Deserialize<T>(byteArray, _messagePackSerializerOptions, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var value = MessagePackSerializer.Deserialize<T>(byteArray, _messagePackSerializerOptions);
         return Task.FromResult(value);
     }
 
@@ -75,7 +85,20 @@ public class MessagePackCacheSerializer : IDistributedCacheSerializer
     /// </returns>
     public Task<byte[]> SerializeAsync<T>(T instance, CancellationToken cancellationToken = default)
     {
-        var value = MessagePackSerializer.Serialize(instance, _messagePackSerializerOptions, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var value = MessagePackSerializer.Serialize(instance, _messagePackSerializerOptions);
         return Task.FromResult(value);
+    }
+
+    private static MessagePackSerializerOptions CreateDefaultOptions()
+    {
+        var factory = MessagePackFormatterFactory.Default.WithContractless();
+        var resolver = new MessagePackFormatterResolver(factory)
+        {
+            ValidateNullableAnnotations = false,
+        };
+
+        return new MessagePackSerializerOptions(resolver).WithZstandardFrame();
     }
 }

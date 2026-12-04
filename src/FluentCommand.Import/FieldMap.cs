@@ -1,11 +1,16 @@
 using System.Text.Json.Serialization;
 
+using MessagePack;
+
+using HashCode = FluentCommand.Internal.HashCode;
+
 namespace FluentCommand.Import;
 
 /// <summary>
 /// Represents a mapping between an import source field and its target field definition.
 /// </summary>
-public class FieldMap
+[MessagePackObject(true)]
+public class FieldMap : IEquatable<FieldMap>
 {
     /// <summary>
     /// Gets or sets the zero-based index of the field in the import source.
@@ -35,5 +40,32 @@ public class FieldMap
     public override string ToString()
     {
         return $"Name: {Name}, Index: {Index}";
+    }
+
+    /// <inheritdoc />
+    public bool Equals(FieldMap? other)
+    {
+        if (other is null)
+            return false;
+
+        if (ReferenceEquals(this, other))
+            return true;
+
+        return Index == other.Index
+            && Name == other.Name;
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is FieldMap other && Equals(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return HashCode.Seed
+            .Combine(Index)
+            .Combine(Name);
     }
 }

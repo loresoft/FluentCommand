@@ -1,12 +1,17 @@
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
+using MessagePack;
+
+using HashCode = FluentCommand.Internal.HashCode;
+
 namespace FluentCommand.Import;
 
 /// <summary>
 /// Represents the configuration and rules for an import operation, including target table, field definitions, and validation settings.
 /// </summary>
-public class ImportDefinition
+[MessagePackObject(true)]
+public class ImportDefinition : IEquatable<ImportDefinition>
 {
     /// <summary>
     /// Gets or sets the name of the import operation.
@@ -61,18 +66,6 @@ public class ImportDefinition
     /// </value>
     [JsonPropertyName("maxErrors")]
     public int MaxErrors { get; set; }
-
-    /// <summary>
-    /// Gets or sets the type of the validator used to validate data rows during import.
-    /// The type must implement <see cref="IImportValidator"/>.
-    /// </summary>
-    /// <value>
-    /// The <see cref="Type"/> of the validator, which must implement <see cref="IImportValidator"/>.
-    /// </value>
-    [JsonPropertyName("validator")]
-    [JsonConverter(typeof(Converters.TypeJsonConverter))]
-    [Obsolete("Use ValidatorKey instead. This property will be removed in a future version.")]
-    public Type? Validator { get; set; }
 
     /// <summary>
     /// Gets or sets the service key used to resolve the <see cref="IImportValidator"/> service from the dependency injection container.
@@ -183,5 +176,42 @@ public class ImportDefinition
     public override string ToString()
     {
         return $"Name: {Name}, Table: {TargetTable}, Insert: {CanInsert}, Update: {CanUpdate}";
+    }
+
+    /// <inheritdoc />
+    public bool Equals(ImportDefinition? other)
+    {
+        if (other is null)
+            return false;
+
+        if (ReferenceEquals(this, other))
+            return true;
+
+        return Name == other.Name
+            && TargetTable == other.TargetTable
+            && CanInsert == other.CanInsert
+            && CanUpdate == other.CanUpdate
+            && MaxErrors == other.MaxErrors
+            && ValidatorKey == other.ValidatorKey
+            && (Fields ?? []).SequenceEqual(other.Fields ?? []);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is ImportDefinition other && Equals(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return HashCode.Seed
+            .Combine(Name)
+            .Combine(TargetTable)
+            .Combine(CanInsert)
+            .Combine(CanUpdate)
+            .Combine(MaxErrors)
+            .Combine(ValidatorKey)
+            .CombineAll(Fields);
     }
 }

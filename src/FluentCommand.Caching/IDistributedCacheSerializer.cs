@@ -1,7 +1,7 @@
 namespace FluentCommand.Caching;
 
 /// <summary>
-/// Interface defining a serializer of distrubted cache
+/// Interface defining a serializer of distributed cache
 /// </summary>
 public interface IDistributedCacheSerializer
 {

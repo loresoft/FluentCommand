@@ -54,7 +54,18 @@ public partial class DistributedDataCache : IDataCache
             return (false, default);
         }
 
-        var cachedItem = _distributedCacheSerializer.Deserialize<T>(cachedBuffer);
+        T? cachedItem;
+        try
+        {
+            cachedItem = _distributedCacheSerializer.Deserialize<T>(cachedBuffer);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // entry written in an incompatible format, such as by a previous version; treat as a miss
+            LogCacheInvalid(_logger, key, ex);
+            _distributedCache.Remove(key);
+            return (false, default);
+        }
 
         LogCacheHit(_logger, key);
 
@@ -87,9 +98,22 @@ public partial class DistributedDataCache : IDataCache
             return (false, default);
         }
 
-        var cachedItem = await _distributedCacheSerializer
-            .DeserializeAsync<T>(cachedBuffer, cancellationToken)
-            .ConfigureAwait(false);
+        T? cachedItem;
+        try
+        {
+            cachedItem = await _distributedCacheSerializer
+                .DeserializeAsync<T>(cachedBuffer, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // entry written in an incompatible format, such as by a previous version; treat as a miss
+            LogCacheInvalid(_logger, key, ex);
+            await _distributedCache
+                .RemoveAsync(key, cancellationToken)
+                .ConfigureAwait(false);
+            return (false, default);
+        }
 
         LogCacheHit(_logger, key);
 
@@ -207,4 +231,7 @@ public partial class DistributedDataCache : IDataCache
 
     [LoggerMessage(3, LogLevel.Debug, "Cache Remove; Key: '{cacheKey}'")]
     static partial void LogCacheRemove(ILogger logger, string cacheKey);
+
+    [LoggerMessage(4, LogLevel.Warning, "Cache Invalid; Key: '{cacheKey}'. The cached entry could not be deserialized and was removed.")]
+    static partial void LogCacheInvalid(ILogger logger, string cacheKey, Exception exception);
 }

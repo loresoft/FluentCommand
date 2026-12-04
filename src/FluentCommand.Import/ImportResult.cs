@@ -1,10 +1,13 @@
 using System.Text.Json.Serialization;
 
+using MessagePack;
+
 namespace FluentCommand.Import;
 
 /// <summary>
 /// Represents the result of an import operation, including status message, processed row count, and any errors encountered.
 /// </summary>
+[MessagePackObject(true)]
 public class ImportResult
 {
     /// <summary>

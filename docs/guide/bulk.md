@@ -352,7 +352,7 @@ if (result.Errors is { Count: > 0 })
 }
 ```
 
-During processing, mapped string values are converted to each field's `DataType`. Empty values convert to `null` for nullable types. Fields with defaults are not read from the source mapping; the processor supplies the current UTC date, current username, or static value.
+During processing, mapped string values are converted to each field's `DataType`. `DataType` is a portable `FieldDataType` enum (for example `String`, `Int32`, `DateTimeOffset`) that serializes to JSON as its name. `DataType<T>()` maps a .NET type to `FieldDataType` and sets `IsNullable` for nullable value types; use `DataType(FieldDataType.Int32, isNullable: true)` to set it directly. Empty values convert to `null` when `IsNullable` is `true`. Fields with defaults are not read from the source mapping; the processor supplies the current UTC date, current username, or static value.
 
 ## Translators and validators
 

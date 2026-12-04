@@ -1,6 +1,3 @@
-using MessagePack;
-using MessagePack.Resolvers;
-
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FluentCommand.Caching;
@@ -19,7 +16,7 @@ public static class DataConfigurationBuilderExtensions
     {
         builder.AddService(sp =>
         {
-            sp.TryAddSingleton(ContractlessStandardResolver.Options.WithCompression(MessagePackCompression.Lz4BlockArray));
+            sp.TryAddSingleton(MessagePackCacheSerializer.DefaultOptions);
             sp.TryAddSingleton<IDistributedCacheSerializer, MessagePackCacheSerializer>();
         });
 

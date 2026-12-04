@@ -1,10 +1,13 @@
 using System.Text.Json.Serialization;
 
+using MessagePack;
+
 namespace FluentCommand.Import;
 
 /// <summary>
 /// Represents the data and field mappings for an import operation, including the source file, tabular data, field mappings, and header configuration.
 /// </summary>
+[MessagePackObject(true)]
 public class ImportData
 {
     /// <summary>

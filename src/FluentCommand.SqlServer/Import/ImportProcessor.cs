@@ -88,16 +88,10 @@ public class ImportProcessor : IImportProcessor
 
         foreach (var field in importContext.MappedFields)
         {
-            if (field.Definition.DataType is null)
-                continue;
-
-            var dataType = Nullable.GetUnderlyingType(field.Definition.DataType)
-                ?? field.Definition.DataType;
-
             var dataColumn = new DataColumn
             {
                 ColumnName = field.Definition.Name,
-                DataType = dataType
+                DataType = field.Definition.DataType.ToType()
             };
 
             dataTable.Columns.Add(dataColumn);
@@ -211,16 +205,6 @@ public class ImportProcessor : IImportProcessor
     /// <exception cref="InvalidOperationException">Thrown if a configured translator cannot be resolved.</exception>
     protected virtual async Task<object?> ConvertValue(ImportProcessContext importContext, FieldDefinition field, string value)
     {
-#pragma warning disable CS0618 // Type or member is obsolete
-        if (field.Translator != null)
-        {
-            if (importContext.Services.GetService(field.Translator) is not IFieldTranslator translator)
-                throw new InvalidOperationException($"Failed to create translator '{field.Translator}' for field '{field.Name}'");
-
-            return await translator.Translate(value);
-        }
-#pragma warning restore CS0618 // Type or member is obsolete
-
         if (field.TranslatorKey != null)
         {
             var translator = importContext.Services.GetKeyedService<IFieldTranslator>(field.TranslatorKey);
@@ -230,9 +214,8 @@ public class ImportProcessor : IImportProcessor
             return await translator.Translate(value);
         }
 
-        return field.DataType is not null
-            ? ConvertExtensions.SafeConvert(field.DataType, value)
-            : value;
+        var dataType = field.DataType.ToType(field.IsNullable);
+        return ConvertExtensions.SafeConvert(dataType, value);
     }
 
     /// <summary>
@@ -285,9 +268,7 @@ public class ImportProcessor : IImportProcessor
         foreach (var fieldMapping in importContext.MappedFields)
         {
             var fieldDefinition = fieldMapping.Definition;
-            var nativeType = fieldDefinition.DataType is not null
-                ? SqlTypeMapping.NativeType(fieldDefinition.DataType)
-                : "sql_variant";
+            var nativeType = SqlTypeMapping.NativeType(fieldDefinition.DataType.ToType());
 
             mergeMapping
                 .Column(fieldDefinition.Name)
@@ -302,17 +283,6 @@ public class ImportProcessor : IImportProcessor
 
     protected virtual IImportValidator? GetValidator(ImportProcessContext importContext)
     {
-#pragma warning disable CS0618 // Type or member is obsolete
-        if (importContext.Definition.Validator != null)
-        {
-            var validator = importContext.Services.GetService(importContext.Definition.Validator);
-            if (validator is not IImportValidator importValidator)
-                throw new InvalidOperationException($"Failed to create data row validator '{importContext.Definition.Validator}'");
-
-            return importValidator;
-        }
-#pragma warning restore CS0618 // Type or member is obsolete
-
         if (importContext.Definition.ValidatorKey != null)
         {
             var validator = importContext.Services.GetKeyedService<IImportValidator>(importContext.Definition.ValidatorKey);

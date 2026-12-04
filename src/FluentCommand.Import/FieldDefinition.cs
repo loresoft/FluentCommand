@@ -1,11 +1,16 @@
 using System.Text.Json.Serialization;
 
+using MessagePack;
+
+using HashCode = FluentCommand.Internal.HashCode;
+
 namespace FluentCommand.Import;
 
 /// <summary>
 /// Represents the definition and configuration of a field for import operations, including metadata, data type, mapping, and transformation options.
 /// </summary>
-public class FieldDefinition
+[MessagePackObject(true)]
+public class FieldDefinition : IEquatable<FieldDefinition>
 {
     /// <summary>
     /// Gets or sets the display name of the field, typically used for user interfaces or reporting.
@@ -20,11 +25,23 @@ public class FieldDefinition
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the .NET <see cref="Type"/> representing the data type of the field.
+    /// Gets or sets the portable data type of the field. The default is <see cref="FieldDataType.String"/>.
     /// </summary>
+    /// <value>
+    /// The <see cref="FieldDataType"/> used to convert and store imported values.
+    /// </value>
     [JsonPropertyName("dataType")]
-    [JsonConverter(typeof(Converters.TypeJsonConverter))]
-    public Type? DataType { get; set; }
+    public FieldDataType DataType { get; set; } = FieldDataType.String;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the field accepts <c>null</c> values.
+    /// When <c>true</c>, empty or invalid input for value types converts to <c>null</c> instead of the type's default value.
+    /// </summary>
+    /// <value>
+    /// <c>true</c> if the field is nullable; otherwise, <c>false</c>.
+    /// </value>
+    [JsonPropertyName("isNullable")]
+    public bool IsNullable { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether this field is a key field, used to uniquely identify records.
@@ -90,18 +107,6 @@ public class FieldDefinition
     public object? DefaultValue { get; set; }
 
     /// <summary>
-    /// Gets or sets the <see cref="Type"/> of the field translator, which is used to transform or convert field values during import.
-    /// The type must implement <see cref="IFieldTranslator"/>.
-    /// </summary>
-    /// <value>
-    /// The <see cref="Type"/> implementing the translation logic for this field.
-    /// </value>
-    [JsonPropertyName("translator")]
-    [JsonConverter(typeof(Converters.TypeJsonConverter))]
-    [Obsolete("Use TranslatorKey instead. This property will be removed in a future version.")]
-    public Type? Translator { get; set; }
-
-    /// <summary>
     /// Gets or sets the service key used to resolve the <see cref="IFieldTranslator"/> service from the dependency injection container.
     /// The service must be registered in the DI container with this key and implement <see cref="IFieldTranslator"/>.
     /// </summary>
@@ -128,6 +133,55 @@ public class FieldDefinition
     /// </returns>
     public override string ToString()
     {
-        return $"Display: {DisplayName}, Name: {Name}, DataType: {DataType?.Name}";
+        return $"Display: {DisplayName}, Name: {Name}, DataType: {DataType}{(IsNullable ? "?" : string.Empty)}";
+    }
+
+    /// <inheritdoc />
+    public bool Equals(FieldDefinition? other)
+    {
+        if (other is null)
+            return false;
+
+        if (ReferenceEquals(this, other))
+            return true;
+
+        return DisplayName == other.DisplayName
+            && Name == other.Name
+            && DataType == other.DataType
+            && IsNullable == other.IsNullable
+            && IsKey == other.IsKey
+            && CanInsert == other.CanInsert
+            && CanUpdate == other.CanUpdate
+            && CanMap == other.CanMap
+            && IsRequired == other.IsRequired
+            && Default == other.Default
+            && Equals(DefaultValue, other.DefaultValue)
+            && TranslatorKey == other.TranslatorKey
+            && (Expressions ?? []).SequenceEqual(other.Expressions ?? []);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is FieldDefinition other && Equals(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return HashCode.Seed
+            .Combine(DisplayName)
+            .Combine(Name)
+            .Combine(DataType)
+            .Combine(IsNullable)
+            .Combine(IsKey)
+            .Combine(CanInsert)
+            .Combine(CanUpdate)
+            .Combine(CanMap)
+            .Combine(IsRequired)
+            .Combine(Default)
+            .Combine(DefaultValue)
+            .Combine(TranslatorKey)
+            .CombineAll(Expressions);
     }
 }

@@ -52,9 +52,12 @@ public class ImportDefinitionBuilder<TModel> : ImportDefinitionBuilder
             }
 
             // set defaults from property
+            var dataType = ResolveDataType(property.MemberType, out var isNullable);
+
             fieldMapping.CanMap = true;
             fieldMapping.DisplayName = property.DisplayName;
-            fieldMapping.DataType = property.MemberType;
+            fieldMapping.DataType = dataType;
+            fieldMapping.IsNullable = isNullable;
             fieldMapping.IsKey = property.IsKey;
             fieldMapping.CanInsert = !property.IsDatabaseGenerated;
             fieldMapping.CanUpdate = !property.IsDatabaseGenerated;
@@ -84,10 +87,11 @@ public class ImportDefinitionBuilder<TModel> : ImportDefinitionBuilder
         }
 
         var fieldBuilder = new FieldDefinitionBuilder(fieldMapping);
+        var dataType = ResolveDataType(memberAccessor.MemberType, out var isNullable);
 
         fieldBuilder
             .DisplayName(memberAccessor.DisplayName)
-            .DataType(memberAccessor.MemberType)
+            .DataType(dataType, isNullable)
             .Required(memberAccessor.IsRequired)
             .IsKey(memberAccessor.IsKey)
             .CanInsert(!memberAccessor.IsDatabaseGenerated)
@@ -108,5 +112,13 @@ public class ImportDefinitionBuilder<TModel> : ImportDefinitionBuilder
         builder(definitionBuilder);
 
         return importDefinition;
+    }
+
+    private static FieldDataType ResolveDataType(Type memberType, out bool isNullable)
+    {
+        // unsupported member types fall back to string
+        return memberType.TryGetFieldDataType(out var dataType, out isNullable)
+            ? dataType
+            : FieldDataType.String;
     }
 }

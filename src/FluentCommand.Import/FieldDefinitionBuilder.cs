@@ -56,27 +56,56 @@ public class FieldDefinitionBuilder
     /// <summary>
     /// Sets the data type for the <see cref="Import.FieldDefinition"/>.
     /// </summary>
-    /// <param name="value">The <see cref="Type"/> representing the field's data type.</param>
+    /// <param name="value">The <see cref="FieldDataType"/> of the field.</param>
+    /// <param name="isNullable"><c>true</c> if the field accepts <c>null</c> values; otherwise, <c>false</c>.</param>
     /// <returns>The current <see cref="FieldDefinitionBuilder"/> instance for method chaining.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <c>null</c>.</exception>
-    public FieldDefinitionBuilder DataType(Type value)
+    public FieldDefinitionBuilder DataType(FieldDataType value, bool isNullable = false)
     {
-        if (value == null)
-            throw new ArgumentNullException(nameof(value));
-
         FieldDefinition.DataType = value;
+        FieldDefinition.IsNullable = isNullable;
 
         return this;
     }
 
     /// <summary>
+    /// Sets the data type for the <see cref="Import.FieldDefinition"/> from a .NET <see cref="Type"/>.
+    /// Nullable value types set <see cref="Import.FieldDefinition.IsNullable"/>, and enums use their underlying type.
+    /// </summary>
+    /// <param name="value">The <see cref="Type"/> representing the field's data type.</param>
+    /// <returns>The current <see cref="FieldDefinitionBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="value"/> cannot be mapped to a <see cref="FieldDataType"/>.</exception>
+    public FieldDefinitionBuilder DataType(Type value)
+    {
+        if (value == null)
+            throw new ArgumentNullException(nameof(value));
+
+        if (!value.TryGetFieldDataType(out var dataType, out var isNullable))
+            throw new ArgumentException($"Type '{value}' is not a supported field data type.", nameof(value));
+
+        return DataType(dataType, isNullable);
+    }
+
+    /// <summary>
     /// Sets the data type for the <see cref="Import.FieldDefinition"/> using a generic type parameter.
+    /// Nullable value types set <see cref="Import.FieldDefinition.IsNullable"/>, and enums use their underlying type.
     /// </summary>
     /// <typeparam name="T">The type to use as the field's data type.</typeparam>
     /// <returns>The current <see cref="FieldDefinitionBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentException">Thrown when <typeparamref name="T"/> cannot be mapped to a <see cref="FieldDataType"/>.</exception>
     public FieldDefinitionBuilder DataType<T>()
     {
-        FieldDefinition.DataType = typeof(T);
+        return DataType(typeof(T));
+    }
+
+    /// <summary>
+    /// Sets whether the field accepts <c>null</c> values.
+    /// </summary>
+    /// <param name="value"><c>true</c> if the field is nullable; otherwise, <c>false</c>. Default is <c>true</c>.</param>
+    /// <returns>The current <see cref="FieldDefinitionBuilder"/> instance for method chaining.</returns>
+    public FieldDefinitionBuilder IsNullable(bool value = true)
+    {
+        FieldDefinition.IsNullable = value;
         return this;
     }
 
@@ -206,19 +235,6 @@ public class FieldDefinitionBuilder
 
         FieldDefinition.Expressions.AddRange(values);
 
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the field translator type for the <see cref="Import.FieldDefinition"/>, used to transform or convert field values during import.
-    /// </summary>
-    /// <typeparam name="T">The type of translator implementing <see cref="IFieldTranslator"/>.</typeparam>
-    /// <returns>The current <see cref="FieldDefinitionBuilder"/> instance for method chaining.</returns>
-    [Obsolete("Use TranslatorKey(string) instead. This will be removed in a future version.")]
-    public FieldDefinitionBuilder Translator<T>()
-        where T : IFieldTranslator
-    {
-        FieldDefinition.Translator = typeof(T);
         return this;
     }
 

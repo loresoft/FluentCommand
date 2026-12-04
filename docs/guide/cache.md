@@ -169,6 +169,23 @@ services.AddFluentCommand(builder => builder
 
 `AddDistributedDataCache` registers `DistributedDataCache` as the configured `IDataCache`. It uses `IDistributedCache` for storage and `MessagePackCacheSerializer` as the default serializer.
 
+`MessagePackCacheSerializer` uses MessagePack v4 with `MessagePackCacheSerializer.DefaultOptions`: contractless serialization (no attributes required) with Zstandard frame compression from the `MessagePack.Zstandard` package. On .NET 11, Zstandard uses the codec built into the runtime. On earlier targets it uses native libraries for x64 and arm64 only, so .NET Framework applications must set `<PlatformTarget>x64</PlatformTarget>` or a `RuntimeIdentifier`.
+
+Entries written by earlier versions, which used LZ4 compression, cannot be read with Zstandard. `DistributedDataCache` treats any entry it cannot deserialize as a cache miss: it logs a warning, removes the entry, and the query result is cached again in the new format.
+
+To customize serialization, register your own `MessagePackSerializerOptions` before calling `AddDistributedDataCache`.
+
+```csharp
+using MessagePack;
+
+var resolver = new MessagePackFormatterResolver(MessagePackFormatterFactory.Default.WithContractless())
+{
+    ValidateNullableAnnotations = false,
+};
+
+services.AddSingleton(new MessagePackSerializerOptions(resolver).WithZstandardFrame());
+```
+
 Distributed cache entries use the expiration supplied by `UseCache`.
 
 ```csharp
@@ -181,7 +198,7 @@ var priorities = await session
     .QueryAsync<Priority>();
 ```
 
-`DistributedDataCache` writes debug logs for cache hits, misses, inserts, and removals.
+`DistributedDataCache` writes debug logs for cache hits, misses, inserts, and removals, and a warning when an entry cannot be deserialized.
 
 ```text
 Cache Miss; Key: 'fluent:data:query:1A2B3C4D'

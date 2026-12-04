@@ -154,14 +154,60 @@ public class ImportProcessorTests : ImportProcessor
 
     [Theory]
     [MemberData(nameof(ConvertData))]
-    public async Task ConvertValueTest(string value, Type type, object? expected)
+    public async Task ConvertValueTest(string value, FieldDataType dataType, bool isNullable, object? expected)
     {
         var fieldDefinition = new FieldDefinition();
         fieldDefinition.Name = "Test";
-        fieldDefinition.DataType = type;
+        fieldDefinition.DataType = dataType;
+        fieldDefinition.IsNullable = isNullable;
 
         var convertedValue = await ConvertValue(null!, fieldDefinition, value);
         Assert.Equal(expected, convertedValue);
+    }
+
+    [Theory]
+    [InlineData(typeof(string), FieldDataType.String, false)]
+    [InlineData(typeof(int), FieldDataType.Int32, false)]
+    [InlineData(typeof(int?), FieldDataType.Int32, true)]
+    [InlineData(typeof(DateOnly?), FieldDataType.DateOnly, true)]
+    [InlineData(typeof(DateTimeOffset), FieldDataType.DateTimeOffset, false)]
+    [InlineData(typeof(DayOfWeek), FieldDataType.Int32, false)]
+    public void DataTypeFromClrType(Type type, FieldDataType expectedType, bool expectedNullable)
+    {
+        var fieldDefinition = new FieldDefinition { Name = "Test" };
+        new FieldDefinitionBuilder(fieldDefinition).DataType(type);
+
+        fieldDefinition.DataType.Should().Be(expectedType);
+        fieldDefinition.IsNullable.Should().Be(expectedNullable);
+    }
+
+    [Fact]
+    public void DataTypeFromUnsupportedClrTypeThrows()
+    {
+        var builder = new FieldDefinitionBuilder(new FieldDefinition { Name = "Test" });
+
+        Action act = () => builder.DataType<byte[]>();
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void FieldDefinitionJsonUsesPortableDataType()
+    {
+        var fieldDefinition = new FieldDefinition
+        {
+            Name = "LockoutCount",
+            DataType = FieldDataType.Int32,
+            IsNullable = true
+        };
+
+        var json = JsonSerializer.Serialize(fieldDefinition, ImportJsonContext.Default.FieldDefinition);
+        json.Should().Contain("\"dataType\":\"Int32\"");
+        json.Should().Contain("\"isNullable\":true");
+
+        var deserialized = JsonSerializer.Deserialize(json, ImportJsonContext.Default.FieldDefinition);
+        deserialized.Should().NotBeNull();
+        deserialized.DataType.Should().Be(FieldDataType.Int32);
+        deserialized.IsNullable.Should().BeTrue();
     }
 
     [Theory]
@@ -204,18 +250,18 @@ public class ImportProcessorTests : ImportProcessor
         emailField.DisplayName.Should().Be("User Email");
     }
 
-    public static TheoryData<string, Type, object?> ConvertData =>
+    public static TheoryData<string, FieldDataType, bool, object?> ConvertData =>
         new()
         {
-            { "1", typeof(int), 1 },
-            { "true", typeof(bool), true },
-            { "", typeof(int?), null },
-            { "", typeof(int), 0 },
-            { "test", typeof(string), "test" },
-            { "3/5/2024", typeof(DateOnly), new DateOnly(2024, 3, 5) },
-            { "2024-03-05", typeof(DateOnly), new DateOnly(2024, 3, 5) },
-            { "", typeof(DateOnly), DateOnly.MinValue },
-            { "", typeof(DateOnly?), null },
+            { "1", FieldDataType.Int32, false, 1 },
+            { "true", FieldDataType.Boolean, false, true },
+            { "", FieldDataType.Int32, true, null },
+            { "", FieldDataType.Int32, false, 0 },
+            { "test", FieldDataType.String, false, "test" },
+            { "3/5/2024", FieldDataType.DateOnly, false, new DateOnly(2024, 3, 5) },
+            { "2024-03-05", FieldDataType.DateOnly, false, new DateOnly(2024, 3, 5) },
+            { "", FieldDataType.DateOnly, false, DateOnly.MinValue },
+            { "", FieldDataType.DateOnly, true, null },
         };
 
 

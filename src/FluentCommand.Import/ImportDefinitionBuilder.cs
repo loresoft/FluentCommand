@@ -85,9 +85,6 @@ public class ImportDefinitionBuilder
         var fieldBuilder = new FieldDefinitionBuilder(fieldMapping);
         builder(fieldBuilder);
 
-        if (fieldMapping.DataType == null)
-            fieldMapping.DataType = typeof(string); // default type
-
         ImportDefinition.Fields.Add(fieldMapping);
 
         return this;
@@ -119,10 +116,6 @@ public class ImportDefinitionBuilder
 
         var fieldBuilder = new FieldDefinitionBuilder(fieldMapping);
         builder(fieldBuilder);
-
-        // default type
-        if (fieldMapping.DataType == null)
-            fieldMapping.DataType = typeof(string);
 
         return this;
     }
@@ -157,33 +150,6 @@ public class ImportDefinitionBuilder
     public ImportDefinitionBuilder MaxErrors(int value)
     {
         ImportDefinition.MaxErrors = value;
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the import validator type for the <see cref="Import.ImportDefinition"/> using a generic type parameter.
-    /// The validator type must implement <see cref="IImportValidator"/>.
-    /// </summary>
-    /// <typeparam name="T">The type of validator implementing <see cref="IImportValidator"/>.</typeparam>
-    /// <returns>The current <see cref="ImportDefinitionBuilder"/> instance for method chaining.</returns>
-    [Obsolete("Use ValidatorKey(string) instead.")]
-    public ImportDefinitionBuilder Validator<T>()
-        where T : IImportValidator
-    {
-        ImportDefinition.Validator = typeof(T);
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the import validator type for the <see cref="Import.ImportDefinition"/> using a <see cref="Type"/> instance.
-    /// The validator type must implement <see cref="IImportValidator"/>.
-    /// </summary>
-    /// <param name="type">The <see cref="Type"/> of the validator.</param>
-    /// <returns>The current <see cref="ImportDefinitionBuilder"/> instance for method chaining.</returns>
-    [Obsolete("Use ValidatorKey(string) instead.")]
-    public ImportDefinitionBuilder Validator(Type type)
-    {
-        ImportDefinition.Validator = type;
         return this;
     }
 

@@ -2,13 +2,20 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>
     <Description>Fluent Wrapper for DbCommand with data import, field mapping, and merge capabilities</Description>
+    <DefineConstants>$(DefineConstants);INTERNAL_HASHCODE</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="MessagePack" />
     <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\FluentCommand\Internal\HashCode.cs" Link="Internal\HashCode.cs" />
   </ItemGroup>
   
   <ItemGroup>
     <SupportedPlatform Include="browser" />
   </ItemGroup>
+
 </Project>

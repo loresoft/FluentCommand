@@ -7,7 +7,12 @@ namespace FluentCommand.Internal;
 /// Implements the Jon Skeet recommended pattern for <see cref="object.GetHashCode()"/>.
 /// Provides deterministic and composable hash code generation for complex objects.
 /// </remarks>
-public readonly struct HashCode : IFormattable, IEquatable<HashCode>
+#if INTERNAL_HASHCODE
+internal
+#else
+public
+#endif
+readonly struct HashCode : IFormattable, IEquatable<HashCode>
 {
     /// <summary>
     /// The prime multiplier used to combine hash codes.
