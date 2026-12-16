@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="MicroSoft.Data.SqlClient" />
   </ItemGroup>
 </Project>
